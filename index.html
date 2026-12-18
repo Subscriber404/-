@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Данила Мастер — AI-чат</title>
+<style>
+  :root {
+    --bg: #10141c;
+    --panel: #1a2030;
+    --panel2: #222a3d;
+    --accent: #ffb454;
+    --accent2: #ff7a3c;
+    --text: #e8ecf4;
+    --muted: #93a0b8;
+    --user: linear-gradient(135deg, #3b6fd4, #5a4fd4);
+    --bot: var(--panel2);
+    --ok: #4cd48a;
+    --err: #ff6b6b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(255,140,60,.10), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(90,79,212,.14), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid rgba(255,255,255,.07);
+    background: rgba(255,255,255,.02);
+    flex-shrink: 0;
+  }
+  .logo {
+    width: 42px; height: 42px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; box-shadow: 0 4px 14px rgba(255,140,60,.35);
+  }
+  header h1 { font-size: 18px; letter-spacing: .3px; }
+  header .status { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.busy { background: var(--accent); animation: pulse 1s infinite; }
+  .dot.err { background: var(--err); }
+  @keyframes pulse { 50% { opacity: .4; } }
+  header .actions { margin-left: auto; display: flex; gap: 8px; }
+  button.ghost {
+    background: transparent; color: var(--muted);
+    border: 1px solid rgba(255,255,255,.15); border-radius: 10px;
+    padding: 7px 12px; font-size: 13px; cursor: pointer;
+    transition: all .15s;
+  }
+  button.ghost:hover { color: var(--text); border-color: rgba(255,255,255,.35); }
+
+  main { flex: 1; overflow-y: auto; padding: 20px; }
+  .chat { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+  .msg { display: flex; gap: 10px; max-width: 86%; animation: appear .25s ease; }
+  @keyframes appear { from { opacity: 0; transform: translateY(8px); } }
+  .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 17px;
+  }
+  .msg.bot .avatar { background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+  .msg.user .avatar { background: var(--user); font-size: 15px; }
+  .bubble {
+    padding: 11px 15px; border-radius: 14px; line-height: 1.55;
+    font-size: 15px; white-space: pre-wrap; word-break: break-word;
+  }
+  .msg.bot .bubble { background: var(--bot); border: 1px solid rgba(255,255,255,.07); border-top-left-radius: 4px; }
+  .msg.user .bubble { background: var(--user); border-top-right-radius: 4px; }
+  .bubble.typing span {
+    display: inline-block; width: 7px; height: 7px; margin: 0 2px;
+    background: var(--muted); border-radius: 50%;
+    animation: bounce 1.2s infinite;
+  }
+  .bubble.typing span:nth-child(2) { animation-delay: .15s; }
+  .bubble.typing span:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { 0%,60%,100% { transform: translateY(0);} 30% { transform: translateY(-5px);} }
+
+  .hello {
+    text-align: center; color: var(--muted); font-size: 14px;
+    margin: 30px auto 0; max-width: 480px; line-height: 1.6;
+  }
+  .hello b { color: var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+  .chip {
+    background: var(--panel); border: 1px solid rgba(255,255,255,.1);
+    color: var(--text); border-radius: 20px; padding: 8px 14px;
+    font-size: 13px; cursor: pointer; transition: all .15s;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+
+  footer {
+    flex-shrink: 0;
+    padding: 14px 20px 18px;
+    border-top: 1px solid rgba(255,255,255,.07);
+    background: rgba(255,255,255,.02);
+  }
+  .inputrow {
+    max-width: 820px; margin: 0 auto;
+    display: flex; gap: 10px; align-items: flex-end;
+    background: var(--panel); border: 1px solid rgba(255,255,255,.1);
+    border-radius: 16px; padding: 10px 12px;
+    transition: border-color .15s;
+  }
+  .inputrow:focus-within { border-color: rgba(255,180,84,.5); }
+  textarea {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: var(--text); font-size: 15px; font-family: inherit;
+    resize: none; max-height: 140px; line-height: 1.5; padding: 6px 4px;
+  }
+  textarea::placeholder { color: var(--muted); }
+  .send {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; color: #20140a; width: 42px; height: 42px;
+    border-radius: 12px; cursor: pointer; font-size: 18px; flex-shrink: 0;
+    transition: transform .1s, opacity .15s;
+  }
+  .send:hover { transform: scale(1.05); }
+  .send:disabled { opacity: .45; cursor: default; transform: none; }
+  .hint { text-align: center; color: var(--muted); font-size: 11px; margin-top: 8px; }
+  .errorbar {
+    max-width: 820px; margin: 0 auto 10px;
+    background: rgba(255,107,107,.12); border: 1px solid rgba(255,107,107,.4);
+    color: var(--err); border-radius: 12px; padding: 10px 14px;
+    font-size: 13px; display: none; line-height: 1.5;
+  }
+  @media (max-width: 600px) {
+    .msg { max-width: 95%; }
+    header h1 { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⚒️</div>
+  <div>
+    <h1>Данила Мастер</h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">готов к работе</span></div>
+  </div>
+  <div class="actions">
+    <button class="ghost" id="clearBtn" title="Очистить переписку">🗑 Очистить</button>
+  </div>
+</header>
+
+<main>
+  <div class="chat" id="chat">
+    <div class="hello" id="hello">
+      Привет! Я — <b>Данила Мастер</b> 🛠<br>
+      Спрашивай о чём угодно: помогу разобраться, подскажу, посчитаю, придумаю историю.
+      <div class="chips">
+        <button class="chip">Расскажи что-нибудь интересное</button>
+        <button class="chip">Помоги с домашкой</button>
+        <button class="chip">Придумай смешную историю</button>
+        <button class="chip">Объясни, как работает интернет</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="errorbar" id="errorbar"></div>
+  <div class="inputrow">
+    <textarea id="input" rows="1" placeholder="Напиши сообщение Даниле…"></textarea>
+    <button class="send" id="sendBtn" title="Отправить">➤</button>
+  </div>
+  <div class="hint">Enter — отправить, Shift+Enter — новая строка. Переписка хранится только на этом устройстве.</div>
+</footer>
+
+<script>
+// ================== НАСТРОЙКИ ==================
+const API_KEY = "MDFhMjg0MTctNWFjOS03NmIwLWE5MzQtZWIwMTRhN2U4YjA3OmU2YmU1MTIzLTIxZTktNDQ5OS04MTU3LTAzNWMwNjcxNGQzZQ==";
+const OAUTH_URL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth";
+const CHAT_URL  = "https://gigachat.devices.sberbank.ru/api/v1/chat/completions";
+const SYSTEM_PROMPT = "Ты — Данила Мастер, дружелюбный и находчивый AI-помощник. " +
+  "Отвечай на русском языке, понятно, тепло и с лёгким юмором. " +
+  "Если просят помощь с задачей — помогай по делу и по шагам.";
+
+// ================== СОСТОЯНИЕ ==================
+let token = null;
+let tokenExpires = 0;
+let history = [];
+let busy = false;
+
+const chat    = document.getElementById("chat");
+const hello   = document.getElementById("hello");
+const input   = document.getElementById("input");
+const sendBtn = document.getElementById("sendBtn");
+const dot     = document.getElementById("dot");
+const statusText = document.getElementById("statusText");
+const errorbar = document.getElementById("errorbar");
+
+// ================== ИСТОРИЯ ==================
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem("danila_history");
+    if (raw) {
+      history = JSON.parse(raw) || [];
+      history.forEach(m => addBubble(m.role === "user" ? "user" : "bot", m.content, false));
+      if (history.length) hello.style.display = "none";
+    }
+  } catch (e) { history = []; }
+}
+function saveHistory() {
+  try { localStorage.setItem("danila_history", JSON.stringify(history.slice(-100))); } catch (e) {}
+}
+
+// ================== UI ==================
+function addBubble(role, text, scroll = true) {
+  if (hello && hello.style.display !== "none") hello.style.display = "none";
+  const wrap = document.createElement("div");
+  wrap.className = "msg " + role;
+  const av = document.createElement("div");
+  av.className = "avatar";
+  av.textContent = role === "user" ? "🙂" : "⚒️";
+  const b = document.createElement("div");
+  b.className = "bubble";
+  b.textContent = text;
+  wrap.appendChild(av);
+  wrap.appendChild(b);
+  chat.appendChild(wrap);
+  if (scroll) scrollDown();
+  return b;
+}
+function scrollDown() { main.scrollTop = main.scrollHeight; }
+const main = document.querySelector("main");
+
+function setStatus(mode, text) {
+  dot.className = "dot" + (mode ? " " + mode : "");
+  statusText.textContent = text;
+}
+function showError(msg) {
+  errorbar.style.display = "block";
+  errorbar.textContent = "⚠️ " + msg;
+}
+function hideError() { errorbar.style.display = "none"; }
+
+// ================== ТОКЕН ==================
+async function getToken() {
+  if (token && Date.now() < tokenExpires - 60000) return token;
+  const resp = await fetch(OAUTH_URL, {
+    method: "POST",
+    headers: {
+      "Authorization": "Basic " + API_KEY,
+      "RqUID": crypto.randomUUID(),
+      "Content-Type": "application/x-www-form-urlencoded",
+      "Accept": "application/json",
+    },
+    body: "",
+  });
+  if (!resp.ok) {
+    const t = await resp.text().catch(() => "");
+    throw new Error("Не удалось получить токен (код " + resp.status + "). " + t.slice(0, 120));
+  }
+  const data = await resp.json();
+  token = data.access_token;
+  tokenExpires = data.expires_at || (Date.now() + 25 * 60 * 1000);
+  return token;
+}
+
+// ================== ОТПРАВКА ==================
+async function send() {
+  const text = input.value.trim();
+  if (!text || busy) return;
+  hideError();
+  busy = true;
+  sendBtn.disabled = true;
+  input.value = "";
+  input.style.height = "auto";
+
+  addBubble("user", text);
+  history.push({ role: "user", content: text });
+  saveHistory();
+
+  const typing = addBubble("bot", "");
+  typing.innerHTML = "<span></span><span></span><span></span>";
+  typing.classList.add("typing");
+  setStatus("busy", "Данила думает…");
+
+  const messages = [{ role: "system", content: SYSTEM_PROMPT }, ...history.slice(-20)];
+
+  try {
+    const access = await getToken();
+    let answer = "";
+
+    // Сначала пробуем потоковый ответ (текст появляется по мере генерации)
+    let streamed = false;
+    try {
+      const resp = await fetch(CHAT_URL, {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + access,
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+        },
+        body: JSON.stringify({ model: "GigaChat", messages, stream: true, temperature: 0.7 }),
+      });
+      if (!resp.ok) throw Object.assign(new Error("HTTP " + resp.status), { status: resp.status, skipFallback: false });
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop();
+        for (const line of lines) {
+          const s = line.trim();
+          if (!s.startsWith("data:")) continue;
+          const payload = s.slice(5).trim();
+          if (payload === "[DONE]") continue;
+          try {
+            const j = JSON.parse(payload);
+            const delta = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+            if (delta) {
+              if (!streamed) { typing.classList.remove("typing"); streamed = true; }
+              answer += delta;
+              typing.textContent = answer;
+              scrollDown();
+            }
+          } catch (e) {}
+        }
+      }
+    } catch (e) {
+      if (!streamed) {
+        // Фолбэк: обычный запрос без потока
+        const resp = await fetch(CHAT_URL, {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer " + (token || await getToken()),
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+          },
+          body: JSON.stringify({ model: "GigaChat", messages, temperature: 0.7 }),
+        });
+        if (!resp.ok) {
+          const t = await resp.text().catch(() => "");
+          let extra = "";
+          if (resp.status === 401) extra = " Похоже, ключ не принят сервером — проверь, что он скопирован целиком.";
+          throw new Error("Сервер ответил ошибкой " + resp.status + ". " + extra + (t ? " " + t.slice(0, 120) : ""));
+        }
+        const data = await resp.json();
+        answer = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "";
+        if (!answer) throw new Error("Ответ пришёл пустым, попробуй ещё раз.");
+      }
+    }
+
+    if (!streamed) typing.classList.remove("typing");
+    typing.textContent = answer || "(пустой ответ, попробуй ещё раз)";
+    history.push({ role: "assistant", content: answer });
+    saveHistory();
+    setStatus("on", "на связи");
+  } catch (e) {
+    typing.classList.remove("typing");
+    typing.textContent = "😔 Что-то пошло не так. Попробуй отправить сообщение ещё раз.";
+    setStatus("err", "ошибка");
+    let hint = e.message || String(e);
+    if (String(e).includes("Failed to fetch") || String(e).includes("NetworkError")) {
+      hint = "Браузер не смог достучаться до сервера. Проверь интернет. Если интернет есть, а ошибка повторяется — возможно, сервер не принимает запросы прямо из браузера: тогда нужно запускать страницу через небольшой локальный сервер-прокси.";
+    }
+    showError(hint);
+  } finally {
+    busy = false;
+    sendBtn.disabled = false;
+    input.focus();
+  }
+}
+
+// ================== СОБЫТИЯ ==================
+sendBtn.addEventListener("click", send);
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+});
+input.addEventListener("input", () => {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 140) + "px";
+});
+document.querySelectorAll(".chip").forEach(c => {
+  c.addEventListener("click", () => { input.value = c.textContent; input.focus(); send(); });
+});
+document.getElementById("clearBtn").addEventListener("click", () => {
+  if (!confirm("Очистить всю переписку?")) return;
+  history = [];
+  localStorage.removeItem("danila_history");
+  chat.querySelectorAll(".msg").forEach(m => m.remove());
+  hello.style.display = "block";
+  hideError();
+  setStatus("", "готов к работе");
+});
+
+loadHistory();
+setStatus("", "готов к работе");
+input.focus();
+</script>
+</body>
+</html>
